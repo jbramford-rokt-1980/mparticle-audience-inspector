@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mParticle · Audience Inspector</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" />
+  <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 132.8 112'><g fill='%23E91E63'><path d='M88.6 83.9v27.7l44.3-27.7v-27.7z'/><path d='M44.3 83.9v27.7l44.3-27.7v-27.7z'/><path d='M0 83.9v27.7l44.3-27.7v-27.7z'/><path d='M132.8.9l-44.3 27.7v27.7l44.3-27.7z'/><path d='M88.6.9l-44.3 27.7v27.7l44.3-27.7z'/><path d='M44.3.9L0 28.5v27.7l44.3-27.7z'/></g></svg>" />
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Surfaces — page is deepest, panels lift toward mid-grey */
+      --bg: #0A0B0F;
+      --bg-2: #11131A;
+      --surface: #1A1C24;
+      --surface-alt: #22252F;
+      --surface-hi: #2A2D38;
+      --line: #2E313B;
+      --line-2: #262932;
+
+      /* Inks — bumped --ink-5 so field labels actually read */
+      --ink-0: #F8F9FA;
+      --ink-1: #E5E7EC;
+      --ink-2: #C7CAD2;
+      --ink-3: #9CA0AB;
+      --ink-4: #7C8190;
+      --ink-5: #6B6F7B;
+
+      /* Brand — primary is the deeper magenta, bright is hover */
+      --pink: #AD0068;
+      --pink-bright: #C7146E;
+      --pink-deep: #870050;
+      --pink-15: rgba(173, 0, 104, 0.18);
+      --pink-25: rgba(173, 0, 104, 0.32);
+
+      /* Status */
+      --green: #34D399;
+      --green-15: rgba(52, 211, 153, 0.14);
+      --red: #F87171;
+      --red-15: rgba(248, 113, 113, 0.12);
+      --red-25: rgba(248, 113, 113, 0.25);
+
+      /* Effects */
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.4);
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1200px 600px at 80% -10%, rgba(173, 0, 104, 0.10), transparent 60%),
+        radial-gradient(900px 500px at -10% 10%, rgba(135, 0, 80, 0.07), transparent 55%),
+        var(--bg);
+      color: var(--ink-1);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      letter-spacing: -0.005em;
+      min-height: 100vh;
+    }
+    a { color: var(--pink-bright); text-decoration: underline; text-underline-offset: 2px;
+        text-decoration-thickness: 1px; }
+    a:hover { color: var(--pink); }
+    ::selection { background: var(--pink-25); color: var(--ink-0); }
+
+    /* ---------- Header ---------- */
+    .site-header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(26, 28, 36, 0.82);
+      backdrop-filter: blur(14px) saturate(140%);
+      -webkit-backdrop-filter: blur(14px) saturate(140%);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+    }
+    .brand {
+      display: inline-flex; align-items: center;
+      color: var(--ink-0); text-decoration: none;
+    }
+    .brand-mark {
+      display: block; color: var(--ink-0); height: 28px; width: auto;
+    }
+    .page-title {
+      color: var(--ink-3);
+      font-size: 13px; font-weight: 500;
+      position: relative;
+      padding-left: 16px; margin-left: 4px;
+      letter-spacing: 0.01em;
+    }
+    .page-title::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 50%; transform: translateY(-50%);
+      width: 1px; height: 18px; background: var(--line);
+    }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .acct-chip {
+      display: inline-flex; align-items: center;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-1);
+      background: var(--bg);
+      border: 1px solid var(--line);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .acct-chip::before {
+      content: ''; display: inline-block;
+      width: 6px; height: 6px;
+      background: var(--green); border-radius: 50%;
+      margin-right: 8px;
+      box-shadow: 0 0 8px var(--green);
+    }
+
+    /* ---------- Layout ---------- */
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 32px; }
+    main.container { padding-top: 40px; padding-bottom: 24px; }
+
+    .hero { margin-bottom: 24px; }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: 30px; font-weight: 700;
+      letter-spacing: -0.035em;
+      color: var(--ink-0);
+    }
+    .hero p { margin: 0; color: var(--ink-3); font-size: 15px; max-width: 68ch; }
+
+    /* ---------- Toolbar ---------- */
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      box-shadow: var(--shadow-sm);
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .field.grow { flex: 1 1 240px; min-width: 220px; }
+    .field label {
+      font-size: 10.5px; font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-5);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    select, input[type="search"], input[type="text"] {
+      font-family: inherit;
+      font-size: 14px;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      background: var(--bg-2);
+      color: var(--ink-0);
+      transition: border-color .15s, box-shadow .15s, background .15s;
+      width: 100%;
+    }
+    select { min-width: 240px; appearance: none;
+      background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%238B8F9A' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='3 5 6 8 9 5'/></svg>");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 12px;
+      padding-right: 30px;
+    }
+    input.id-input {
+      width: 130px; min-width: 130px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-feature-settings: "tnum";
+    }
+    select:hover, input:hover { border-color: var(--ink-5); }
+    select:focus, input:focus {
+      outline: none;
+      border-color: var(--pink);
+      background: var(--bg);
+      box-shadow: 0 0 0 3px var(--pink-15);
+    }
+    ::placeholder { color: var(--ink-5); }
+    .input-group { display: flex; gap: 6px; align-items: stretch; }
+
+    /* ---------- Buttons ---------- */
+    button {
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px; font-weight: 600;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-1);
+      transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+      line-height: 1;
+      letter-spacing: 0.005em;
+    }
+    button:hover { border-color: var(--ink-5); color: var(--ink-0); }
+    button:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--pink-15);
+      border-color: var(--pink);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button:disabled:hover { border-color: var(--line); color: var(--ink-1); }
+
+    button.btn-primary {
+      background: var(--pink);
+      color: #FFFFFF;
+      border-color: var(--pink);
+      box-shadow: 0 0 0 1px var(--pink) inset, 0 6px 16px rgba(173, 0, 104, 0.35);
+    }
+    button.btn-primary:hover {
+      background: var(--pink-bright);
+      border-color: var(--pink-bright);
+      color: #FFFFFF;
+      box-shadow: 0 0 0 1px var(--pink-bright) inset, 0 8px 22px rgba(199, 20, 110, 0.42);
+    }
+    button.btn-primary:active {
+      background: var(--pink-deep);
+      border-color: var(--pink-deep);
+    }
+
+    button.btn-ghost {
+      background: transparent;
+      border-color: var(--line);
+      color: var(--ink-3);
+      width: 38px; height: 38px;
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 0;
+    }
+    button.btn-ghost:hover {
+      background: var(--surface-alt);
+      border-color: var(--ink-5);
+      color: var(--pink);
+    }
+    button.btn-ghost svg { transition: transform .35s ease; }
+    button.btn-ghost:active svg { transform: rotate(-180deg); }
+
+    /* ---------- Stat bar ---------- */
+    .stat-bar {
+      display: flex; align-items: center; gap: 12px;
+      margin: 24px 4px 12px;
+      font-size: 13px;
+      color: var(--ink-3);
+      min-height: 20px;
+    }
+    .stat-bar .summary strong {
+      color: var(--ink-0);
+      font-weight: 700;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-feature-settings: "tnum";
+      margin: 0 2px;
+    }
+
+    /* ---------- Table card ---------- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      font-size: 10.5px; font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: var(--ink-5);
+      padding: 12px 16px;
+      cursor: pointer; user-select: none;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      white-space: nowrap;
+    }
+    thead th:hover { color: var(--pink-bright); }
+    thead th.sort-asc::after { content: " ↑"; color: var(--pink); }
+    thead th.sort-desc::after { content: " ↓"; color: var(--pink); }
+    tbody td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line-2);
+      font-size: 13.5px;
+      vertical-align: top;
+      color: var(--ink-1);
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--surface-alt); }
+    td.id {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 12.5px;
+      color: var(--ink-3);
+      font-weight: 500;
+      font-feature-settings: "tnum";
+      white-space: nowrap;
+    }
+    td.size {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-feature-settings: "tnum";
+      font-weight: 600;
+      font-size: 14px;
+      text-align: right;
+      color: var(--ink-0);
+      white-space: nowrap;
+    }
+    td.outputs { color: var(--ink-3); }
+    .audience-ws {
+      font-size: 11px;
+      color: var(--ink-5);
+      margin-top: 4px;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.02em;
+    }
+
+    /* ---------- Pills ---------- */
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px 3px 8px;
+      border-radius: 999px;
+      background: var(--green-15);
+      color: var(--green);
+      font-size: 11px; font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    .pill::before {
+      content: ''; display: inline-block;
+      width: 6px; height: 6px;
+      background: currentColor; border-radius: 50%;
+      box-shadow: 0 0 6px currentColor;
+    }
+    .pill.inactive {
+      background: rgba(139, 143, 154, 0.12);
+      color: var(--ink-3);
+    }
+    .pill.inactive::before { box-shadow: none; }
+
+    /* ---------- Pinned rows ---------- */
+    .pin-pill {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: var(--pink-15);
+      color: var(--pink-bright);
+      font-size: 9.5px; font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      padding: 2px 2px 2px 8px;
+      border-radius: 999px;
+      margin-left: 10px;
+      vertical-align: middle;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      border: 1px solid var(--pink-25);
+    }
+    .pin-pill button {
+      background: transparent; border: 0; color: inherit;
+      padding: 2px 6px;
+      font-size: 12px; line-height: 1;
+      cursor: pointer; font-weight: 700;
+      width: auto; height: auto;
+      border-radius: 999px;
+    }
+    .pin-pill button:hover { background: var(--pink-25); color: #FFFFFF; }
+    tr.pinned {
+      background: linear-gradient(90deg, var(--pink-15), transparent 65%) !important;
+    }
+    tr.pinned td:first-child { box-shadow: inset 2px 0 0 var(--pink); }
+
+    /* ---------- Lookup error ---------- */
+    .lookup-error {
+      margin: 12px 0 0;
+      padding: 12px 16px;
+      background: var(--red-15);
+      border: 1px solid var(--red-25);
+      border-left: 3px solid var(--red);
+      border-radius: var(--radius-sm);
+      color: var(--red);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .lookup-error strong { color: var(--red); }
+    .lookup-error a { color: var(--red); font-weight: 600; }
+    .lookup-error a:hover { color: #FFFFFF; }
+
+    /* ---------- States ---------- */
+    .state {
+      padding: 72px 24px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 14px;
+    }
+    .state strong { color: var(--ink-0); font-weight: 700; }
+    .state.error { background: var(--red-15); color: var(--red); }
+    .state.error strong { color: var(--red); }
+    .state.error button { margin-top: 16px; }
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid var(--line);
+      border-top-color: var(--pink);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---------- Notes (caveats) section ---------- */
+    .notes {
+      margin-top: 48px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .note {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px 22px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .note::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--pink-25), transparent);
+    }
+    .note-head {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .note-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      background: var(--pink-15);
+      color: var(--pink-bright);
+      border: 1px solid var(--pink-25);
+    }
+    .note-icon svg { width: 16px; height: 16px; }
+    .note-head h3 {
+      margin: 0;
+      font-size: 14px; font-weight: 700;
+      color: var(--ink-0);
+      letter-spacing: -0.01em;
+    }
+    .note-lead {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.55;
+    }
+    .note-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 14px;
+      display: grid; gap: 8px;
+    }
+    .note-list li {
+      display: flex; gap: 10px;
+      align-items: flex-start;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+    .note-list li code {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11.5px;
+      padding: 1px 6px;
+      background: var(--bg-2);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      color: var(--ink-1);
+    }
+    .note-list .glyph {
+      flex: 0 0 14px;
+      height: 14px; width: 14px;
+      margin-top: 2px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px; font-weight: 700;
+      border-radius: 50%;
+      line-height: 1;
+    }
+    .glyph.no  { background: var(--red-15); color: var(--red); }
+    .glyph.yes { background: var(--green-15); color: var(--green); }
+    .note-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12.5px;
+      color: var(--pink-bright);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .note-link::after {
+      content: '→';
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      transition: transform .15s;
+    }
+    .note-link:hover { color: var(--pink); }
+    .note-link:hover::after { transform: translateX(3px); }
+
+    /* ---------- Footer ---------- */
+    .site-footer {
+      border-top: 1px solid var(--line);
+      margin-top: 48px;
+      padding: 20px 0 32px;
+    }
+    .site-footer .row {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 16px; flex-wrap: wrap;
+      font-size: 11.5px; color: var(--ink-5);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 720px) {
+      .site-header { padding: 14px 20px; }
+      .container { padding: 0 20px; }
+      .page-title { display: none; }
+      .toolbar { padding: 14px; }
+      .field, .field.grow { flex: 1 1 100%; min-width: 0; }
+      thead th, tbody td { padding: 10px 12px; }
+      .notes { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="mParticle">
+      <svg class="brand-mark" viewBox="0 0 528.7 112" fill="currentColor" aria-hidden="true">
+        <g>
+          <path d="M259,1.1l-3.7,7.4h12.3v27.4h9.7V8.4h10.6V1.1h-28.9Z"/>
+          <path d="M187.6,12.1c0-6.6-4.3-11.1-13.7-11.1h-15.7v34.8h9.6v-12.8h5.2l6.2,12.8h10.8l-7.7-15.4c3.5-2,5.4-4.6,5.4-8.3h-.1ZM172.5,16.7h-4.6V7.4h4.6c3.6,0,5.1,1.6,5.1,4.6s-1.5,4.7-5.1,4.7h0Z"/>
+          <path d="M248.1,16.6l8-15.5h-5.5l-15.1,10.9V1.1h-9.6v34.7h9.6v-18l10.5-8.6-6.5,11.3h0l7.3,15.2h10.8l-9.5-19.2h0Z"/>
+          <path d="M206.4.4c-5,0-9,1.6-12,4.9-3,3.2-4.5,7.6-4.5,13.2h0c0,5.7,1.5,10.1,4.5,13.4,3,3.2,7,4.8,12,4.8s9-1.6,11.9-4.8c3-3.2,4.5-7.6,4.5-13.3h0c0-5.7-1.5-10.1-4.5-13.3-3-3.2-6.9-4.9-11.9-4.9ZM213.1,18.8c0,3.5-.6,6.3-1.8,8.3s-2.8,3-4.9,3-3.7-1-4.9-3-1.8-4.8-1.8-8.3h0c0-3.6.6-6.3,1.8-8.3s2.9-3,4.9-3,3.6,1,4.9,3c1.2,2,1.8,4.7,1.8,8.3h0Z"/>
+        </g>
+        <path d="M88.6,83.9v27.7l44.3-27.7v-27.7s-44.3,27.7-44.3,27.7Z"/>
+        <path d="M44.3,83.9v27.7l44.3-27.7v-27.7s-44.3,27.7-44.3,27.7Z"/>
+        <path d="M0,83.9v27.7l44.3-27.7v-27.7L0,83.9Z"/>
+        <path d="M132.8.9l-44.3,27.7v27.7l44.3-27.7V.9Z"/>
+        <path d="M88.6.9l-44.3,27.7v27.7l44.3-27.7V.9Z"/>
+        <path d="M44.3.9L0,28.5v27.7l44.3-27.7V.9Z"/>
+        <path d="M224.8,65.9v26.2h-11.3v-25.3c0-5.1-2.4-7.7-7.1-7.7s-6.5,1.5-9.2,4.4v28.6h-11.3v-25.3c0-5.1-2.4-7.7-7.1-7.7s-6.6,1.6-9.2,4.7v28.3h-11.4v-41.8h10.6v3.9c3.7-3.1,8.5-4.8,13.3-4.7,5.7,0,9.9,1.9,12.4,5.7,4.6-3.8,9.7-5.7,15.2-5.7,9.8,0,15.2,5.8,15.2,16.4h0Z"/>
+        <path d="M274.6,59.8c5,8.9,3.6,20-3.6,27.3-3.9,3.8-9.2,6-14.6,6s-7.8-1.3-10.8-3.8v22.4h-11.4v-61.3h11.1v3.2c3.1-2.6,7.1-4,11.1-4,7.5,0,14.4,3.9,18.2,10.3h0ZM266.2,71.1c0-7.4-5.2-12-11.1-12s-7.2,1.5-9.6,4.3v15.9c2.3,2.6,5.7,4.1,9.2,4.1,6.4,0,11.5-4.6,11.5-12.3h0Z"/>
+        <path d="M325.5,92.1h-10.7v-3.6c-3.1,3-7.2,4.6-11.5,4.5-7.5,0-14.4-4-18.1-10.5-2-3.4-3.1-7.3-3-11.3,0-8.4,4.4-15.5,10.8-19.1,3.2-1.8,6.7-2.7,10.4-2.7,4.2,0,8.3,1.5,11.3,4.4v-3.6h10.8v41.8h0ZM314.2,79.4v-16.2c-2.4-2.6-5.8-4.1-9.3-4.1-6.1,0-11.3,4.7-11.3,12.2s5.1,12.1,11.2,12.1c3.6,0,7-1.3,9.4-4h0Z"/>
+        <path d="M345.9,50.3v3.8c3.4-3.4,7.1-4.6,13.6-4.6v10.8c-1-.3-2.1-.4-3.1-.3-3.8,0-7.3,1.9-9.7,4.8v27.3h-11.4v-41.8s10.6,0,10.6,0Z"/>
+        <path d="M393.8,50.3v9.4h-9.4v32.4h-11.3v-32.4h-8.8v-9.4h8.8v-13.9h11.3v13.9s9.4,0,9.4,0Z"/>
+        <path d="M400.3,33.3h11.9v11.5h-11.9v-11.5ZM411.9,92.1v-41.8h-11.4v41.8h11.4Z"/>
+        <path d="M459.9,83.7c-4,5.7-10.8,9.3-18.6,9.3s-15.4-3.8-19.4-10.5c-6.2-10.4-2.7-23.8,7.7-30,.1,0,.3-.2.4-.2,3.4-1.9,7.3-2.8,11.2-2.8,8.3,0,14.5,3.1,18.6,9.5l-8.7,5.4c-2.4-3.5-5.7-5.2-9.8-5.2-6.6,0-11.1,5.1-11.1,12.3s4.3,11.8,11,11.8,7.9-1.8,10.3-5.1l8.4,5.5h0Z"/>
+        <path d="M478.7,92.1h-11.3V29.5h11.3v62.6Z"/>
+        <path d="M517.9,78.4c-2.6,3.1-6.4,4.9-10.5,4.8-5.9,0-10.1-3.2-11-9.3h32.1v-1.7c0-13.8-8.6-22.7-21.3-22.7s-8.1.9-11.6,3c-6.8,3.9-10.5,10.8-10.5,18.9s2.1,11.1,6,15.2c3.7,3.9,9.6,6.4,16.1,6.4s14.3-3.3,18.5-9.2l-8-5.3h.2ZM507.7,58.8c5.3,0,8.6,2.5,10,7.7h-20.8c1.6-5,5.3-7.7,10.8-7.7h0Z"/>
+      </svg>
+    </a>
+    <span class="page-title">Audience Inspector</span>
+    <div class="header-right">
+      <span class="acct-chip" id="acct">Loading…</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <h1>Audience inventory</h1>
+      <p>Active Real-time Audiences across this account, with sizes and connected outputs. Filter by workspace, search by name or ID, or pin a specific audience to the view.</p>
+    </section>
+
+    <section class="toolbar">
+      <div class="field">
+        <label for="ws">Workspace</label>
+        <select id="ws" disabled><option>Loading workspaces…</option></select>
+      </div>
+      <div class="field grow">
+        <label for="search">Search</label>
+        <input id="search" type="search" placeholder="Name, ID, or output…" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="lookup-id">Add by ID</label>
+        <div class="input-group">
+          <input id="lookup-id" class="id-input" type="text" inputmode="numeric"
+                 pattern="[0-9]*" placeholder="e.g. 1415" autocomplete="off" />
+          <button id="lookup-btn" type="button" class="btn-primary">Add</button>
+        </div>
+      </div>
+      <button id="refresh" class="btn-ghost" type="button"
+              title="Re-fetch from the mParticle API" aria-label="Refresh">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/>
+          <polyline points="1 20 1 14 7 14"/>
+          <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+      </button>
+    </section>
+
+    <div id="lookup-error" class="lookup-error" hidden></div>
+
+    <section class="stat-bar">
+      <span id="summary" class="summary"></span>
+    </section>
+
+    <section class="card" id="results">
+      <div class="state"><span class="spinner"></span>Loading…</div>
+    </section>
+
+    <section class="notes" aria-label="API and security notes">
+      <article class="note">
+        <header class="note-head">
+          <span class="note-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </span>
+          <h3>What you're seeing</h3>
+        </header>
+        <p class="note-lead">
+          The mParticle Platform API only returns <strong>active Real-time Audiences</strong>
+          — defined as audiences in <code>status: active</code> that aren't part of a newer
+          audience type.
+        </p>
+        <ul class="note-list">
+          <li><span class="glyph yes" aria-hidden="true">✓</span>
+            <span>Active <strong>Real-time Audiences</strong>, with their sizes and outputs</span></li>
+          <li><span class="glyph no" aria-hidden="true">×</span>
+            <span><strong>Composable Audiences</strong> (warehouse-native)</span></li>
+          <li><span class="glyph no" aria-hidden="true">×</span>
+            <span><strong>Predictive Audiences</strong> from the Predictions UI</span></li>
+          <li><span class="glyph no" aria-hidden="true">×</span>
+            <span><strong>A/B test variations</strong> nested under a parent audience</span></li>
+          <li><span class="glyph no" aria-hidden="true">×</span>
+            <span><strong>Draft, inactive, or paused</strong> audiences of any type</span></li>
+        </ul>
+        <a class="note-link"
+           href="https://docs.mparticle.com/developers/apis/platform/audiences/"
+           target="_blank" rel="noopener">Audiences API reference</a>
+      </article>
+
+      <article class="note">
+        <header class="note-head">
+          <span class="note-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+          </span>
+          <h3>Security &amp; deployment</h3>
+        </header>
+        <p class="note-lead">
+          This is a personal/local inspection tool. It never proxies credentials to the
+          browser and only binds to the loopback interface.
+        </p>
+        <ul class="note-list">
+          <li><span class="glyph yes" aria-hidden="true">✓</span>
+            <span>Credentials are read from <code>.env</code> on the server only — never
+              sent to or stored in the browser.</span></li>
+          <li><span class="glyph yes" aria-hidden="true">✓</span>
+            <span>Server binds to <code>127.0.0.1</code> — not reachable from other machines.</span></li>
+          <li><span class="glyph yes" aria-hidden="true">✓</span>
+            <span>OAuth tokens are cached in memory and auto-refresh ~60s before expiry.</span></li>
+          <li><span class="glyph yes" aria-hidden="true">✓</span>
+            <span>Workspaces and audiences are cached server-side (5min / 60s) to avoid
+              hammering the API.</span></li>
+          <li><span class="glyph yes" aria-hidden="true">✓</span>
+            <span>Pod is resolved from <code>MPARTICLE_POD</code>
+              (<code>us1</code> · <code>us2</code> · <code>eu1</code> · <code>au1</code>).</span></li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="row">
+        <span>mParticle · Audience Inspector</span>
+        <span id="footer-meta">Local inspection tool</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const acctEl = $("#acct");
+    const wsEl = $("#ws");
+    const searchEl = $("#search");
+    const lookupInput = $("#lookup-id");
+    const lookupBtn = $("#lookup-btn");
+    const lookupErrorEl = $("#lookup-error");
+    const resultsEl = $("#results");
+    const summaryEl = $("#summary");
+    const refreshBtn = $("#refresh");
+    const footerMetaEl = $("#footer-meta");
+
+    let sortKey = "size";
+    let sortDir = "desc";
+    let allAudiences = [];
+    let pinnedIds = new Set();
+    let appConfig = null;
+
+    const fmtSize = (n) =>
+      n === null || n === undefined ? "n/a" : Number(n).toLocaleString();
+    const fmtDate = (s) => (s ? s.split("T")[0] : "—");
+    const escapeHtml = (s) =>
+      String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      }[c]));
+
+    async function fetchJSON(url) {
+      const r = await fetch(url, { cache: "no-store" });
+      const body = await r.json().catch(() => ({ error: "Invalid JSON from server" }));
+      if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
+      return body;
+    }
+
+    // ----- config / header chip -------------------------------------------
+
+    function renderAcctChip() {
+      if (!appConfig) return;
+      const bits = [];
+      if (appConfig.account_id) bits.push(`Acct ${appConfig.account_id}`);
+      if (appConfig.org_id) bits.push(`Org ${appConfig.org_id}`);
+      if (appConfig.pod) bits.push(appConfig.pod.toUpperCase());
+      acctEl.textContent = bits.join(" · ") || "—";
+      acctEl.title = appConfig.api_base || "";
+      if (footerMetaEl && appConfig.api_base) {
+        footerMetaEl.textContent = appConfig.api_base.replace(/^https?:\/\//, "");
+      }
+    }
+
+    async function loadConfig() {
+      try { appConfig = await fetchJSON("/api/config"); }
+      catch { appConfig = {}; }
+      renderAcctChip();
+    }
+
+    async function loadWorkspaces() {
+      try {
+        const data = await fetchJSON("/api/workspaces");
+        appConfig = { ...(appConfig || {}), account_id: data.account_id };
+        renderAcctChip();
+
+        wsEl.innerHTML = "";
+        const allOpt = document.createElement("option");
+        allOpt.value = "";
+        allOpt.textContent = "All workspaces";
+        wsEl.appendChild(allOpt);
+        for (const w of data.workspaces) {
+          const opt = document.createElement("option");
+          opt.value = w.id;
+          opt.textContent = `${w.name} (${w.id})`;
+          wsEl.appendChild(opt);
+        }
+        wsEl.disabled = false;
+
+        const def = appConfig?.default_workspace_id;
+        if (def != null) {
+          const match = [...wsEl.options].find(o => o.value === String(def));
+          if (match) wsEl.value = match.value;
+        }
+      } catch (e) {
+        wsEl.innerHTML = `<option value="">Error loading workspaces</option>`;
+        wsEl.disabled = true;
+        renderError(e.message);
+        throw e;
+      }
+    }
+
+    // ----- audiences fetch -------------------------------------------------
+
+    async function loadAudiences() {
+      resultsEl.innerHTML = `<div class="state"><span class="spinner"></span>Loading audiences…</div>`;
+      summaryEl.textContent = "";
+      try {
+        const data = await fetchJSON("/api/audiences");
+        allAudiences = data.audiences || [];
+        render();
+      } catch (e) {
+        renderError(e.message);
+      }
+    }
+
+    // ----- filtering / rendering ------------------------------------------
+
+    function visibleAudiences() {
+      const wsId = wsEl.value ? Number(wsEl.value) : null;
+      const q = searchEl.value.trim().toLowerCase();
+
+      return allAudiences.filter(a => {
+        // Pinned audiences bypass workspace + search filters.
+        if (pinnedIds.has(a.id)) return true;
+
+        if (wsId != null) {
+          const inWs = (a.workspaces || []).some(w => Number(w.id) === wsId);
+          if (!inWs) return false;
+        }
+        if (q) {
+          const hay = [
+            a.name, a.external_name, String(a.id),
+            ...(a.connected_outputs || []),
+          ].join(" ").toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function render() {
+      const visible = visibleAudiences();
+      const wsFilterActive = !!wsEl.value;  // hide workspace sub-label when filtering
+
+      if (visible.length === 0) {
+        const wsName = wsFilterActive ? wsEl.options[wsEl.selectedIndex]?.text : null;
+        const q = searchEl.value.trim();
+        let msg;
+        if (q) msg = `No audiences match <strong>"${escapeHtml(q)}"</strong>${wsName ? ` in ${escapeHtml(wsName)}` : ""}.`;
+        else if (wsName) msg = `No active Real-time Audiences in <strong>${escapeHtml(wsName)}</strong>.`;
+        else msg = `No active Real-time Audiences in this account.`;
+        resultsEl.innerHTML = `<div class="state">${msg}</div>`;
+        summaryEl.innerHTML = `<strong>0</strong> active real-time audiences`;
+        return;
+      }
+
+      const sorted = [...visible].sort((a, b) => {
+        const ap = pinnedIds.has(a.id), bp = pinnedIds.has(b.id);
+        if (ap !== bp) return ap ? -1 : 1;
+
+        const av = a[sortKey], bv = b[sortKey];
+        if (av == null) return 1;
+        if (bv == null) return -1;
+        if (typeof av === "number" && typeof bv === "number")
+          return sortDir === "asc" ? av - bv : bv - av;
+        return sortDir === "asc"
+          ? String(av).localeCompare(String(bv))
+          : String(bv).localeCompare(String(av));
+      });
+
+      const headers = [
+        ["id", "ID"],
+        ["name", "Name"],
+        ["size", "Size"],
+        ["status", "Status"],
+        ["connected_outputs", "Connected outputs"],
+        ["last_modified_on", "Last modified"],
+      ];
+      const thead = headers.map(([k, label]) => {
+        const cls = k === sortKey ? `sort-${sortDir}` : "";
+        return `<th data-key="${k}" class="${cls}">${label}</th>`;
+      }).join("");
+
+      const tbody = sorted.map(a => {
+        const isPinned = pinnedIds.has(a.id);
+        const outputs = (a.connected_outputs || []).join(", ") || "—";
+        const statusCls = a.status === "active" ? "" : "inactive";
+
+        // Show workspace sub-label only when no workspace filter is applied,
+        // OR when the row is pinned (might come from a different workspace).
+        const showWs = !wsFilterActive || isPinned;
+        const wsNames = showWs
+          ? (a.workspaces || []).map(w => w.name).filter(Boolean).join(", ")
+          : "";
+
+        const nameCell = `${escapeHtml(a.name)}${
+          isPinned
+            ? `<span class="pin-pill" title="Click \u2715 to remove">pinned<button data-unpin="${a.id}" aria-label="Unpin">\u2715</button></span>`
+            : ""
+        }${wsNames ? `<div class="audience-ws">${escapeHtml(wsNames)}</div>` : ""}`;
+
+        return `<tr${isPinned ? ' class="pinned"' : ""}>
+          <td class="id">${escapeHtml(a.id)}</td>
+          <td>${nameCell}</td>
+          <td class="size">${fmtSize(a.size)}</td>
+          <td><span class="pill ${statusCls}">${escapeHtml(a.status || "—")}</span></td>
+          <td class="outputs">${escapeHtml(outputs)}</td>
+          <td>${escapeHtml(fmtDate(a.last_modified_on))}</td>
+        </tr>`;
+      }).join("");
+
+      resultsEl.innerHTML = `<table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>`;
+
+      resultsEl.querySelectorAll("th").forEach(th => {
+        th.addEventListener("click", () => {
+          const k = th.dataset.key;
+          if (k === sortKey) sortDir = sortDir === "asc" ? "desc" : "asc";
+          else { sortKey = k; sortDir = (k === "size") ? "desc" : "asc"; }
+          render();
+        });
+      });
+      resultsEl.querySelectorAll("button[data-unpin]").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          pinnedIds.delete(Number(btn.dataset.unpin));
+          render();
+        });
+      });
+
+      const total = sorted.reduce((s, a) => s + (typeof a.size === "number" ? a.size : 0), 0);
+      summaryEl.innerHTML =
+        `<strong>${sorted.length}</strong> active real-time audiences &middot; ` +
+        `total size <strong>${total.toLocaleString()}</strong>`;
+    }
+
+    function renderError(msg) {
+      resultsEl.innerHTML = `
+        <div class="state error">
+          <strong>Couldn't load data.</strong><br>${escapeHtml(msg)}<br>
+          <button onclick="loadAudiences()" type="button">Retry</button>
+        </div>`;
+      summaryEl.textContent = "";
+    }
+
+    // ----- "Add by ID" -----------------------------------------------------
+
+    function showLookupError(html) {
+      lookupErrorEl.innerHTML = html;
+      lookupErrorEl.hidden = false;
+    }
+    function clearLookupError() {
+      lookupErrorEl.hidden = true;
+      lookupErrorEl.innerHTML = "";
+    }
+
+    function handleLookup() {
+      const raw = lookupInput.value.trim();
+      if (!raw) return;
+      const id = Number(raw);
+      if (!Number.isInteger(id) || id <= 0) {
+        showLookupError(`<strong>"${escapeHtml(raw)}"</strong> is not a valid audience ID.`);
+        return;
+      }
+      const found = allAudiences.find(a => a.id === id);
+      if (!found) {
+        showLookupError(
+          `Audience <strong>${id}</strong> is not returned by the Platform API for this account. ` +
+          `The API excludes Composable Audiences, Predictive Audiences, A/B test variations, ` +
+          `and draft/inactive audiences &mdash; ` +
+          `<a href="https://docs.mparticle.com/developers/apis/platform/audiences/" target="_blank" rel="noopener">see docs</a>.`
+        );
+        return;
+      }
+      clearLookupError();
+      pinnedIds.add(id);
+      lookupInput.value = "";
+      render();
+    }
+
+    // ----- wiring ----------------------------------------------------------
+
+    wsEl.addEventListener("change", render);
+    searchEl.addEventListener("input", render);
+    lookupBtn.addEventListener("click", handleLookup);
+    lookupInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); handleLookup(); }
+      else if (lookupErrorEl.hidden === false) clearLookupError();
+    });
+    refreshBtn.addEventListener("click", loadAudiences);
+
+    (async () => {
+      await loadConfig();
+      try { await loadWorkspaces(); }
+      catch { return; }
+      await loadAudiences();
+    })();
+  </script>
+</body>
+</html>
